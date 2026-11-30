@@ -183,7 +183,7 @@ Pythons refuse installs outside one.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                               # 220 tests, no network, no API key
+pytest -q                               # 224 tests with the dev and portal extras; no network, no API key
 python scripts/run_eval.py --baseline   # the evaluation, with name matching instead of a model
 python -m firstsync.mcp_server          # the MCP server, over stdio
 ```
@@ -395,7 +395,7 @@ administrator, and neither can a low-confidence mapping or a required field with
 | MCP server | Unit tests, plus a real MCP client over stdio |
 | Evaluation pipeline | End to end with the baseline mapper |
 | `scripts/describe_org.py` | Run against org B in week 1: all six planted problems found. See [the report](docs/week1-org-b-report.md). |
-| Claude's mapping accuracy | Three runs per org on A to D and F, on two models, with raw results in `results/`. Org E not yet run. |
+| Claude's mapping accuracy | Three runs per org on A to D and F, on two models, with raw results in `results/`. Held-out org E run once on Sonnet: 29/29, see [the held-out org](#the-held-out-org-e). |
 | Salesforce REST client | Against mocked HTTP only. **Not yet run against a live org.** |
 | Live loader (`seed_org.py --live`) | Against mocked HTTP only. **Not yet run against a live org.** |
 | Org B metadata (`orgs/org_b/salesforce`) | XML is well formed. **Not yet deployed to a live org.** Orgs C, D and E have no live metadata yet. |
@@ -509,6 +509,26 @@ change, not a rewrite.
 Demo state (the SQLite target, proposals, approvals) is ephemeral and resettable from the
 UI, so no volume is attached; point `FIRSTSYNC_STATE_DIR` at a mounted volume for durable
 state.
+
+## Building it with Claude Code
+
+The agent that builds FirstSync works under the same rule FirstSync enforces. Claude Code
+can propose and change code, but it cannot approve, migrate or sync, and it cannot weaken
+the evaluation. Those limits are set in config and hooks, not left to good intentions.
+
+| File | What it enforces |
+| --- | --- |
+| [`CLAUDE.md`](CLAUDE.md) | The invariant, the evaluation rules, commands and conventions |
+| [`.claude/settings.json`](.claude/settings.json) | Lets tests, linting and free evals run without prompting. Asks before paid evals, pushes and deploys. Denies `.env`, the held-out org and human-only commands |
+| [`.claude/hooks/guard.py`](.claude/hooks/guard.py) | Blocks reads of held-out org E, hand edits to `results/` and `firstsync approve / migrate / sync`, each with a reason. Asks before any answer-key edit |
+| [`.claude/hooks/stop_invariants.py`](.claude/hooks/stop_invariants.py) | Before Claude finishes, runs [`tests/test_invariants.py`](tests/test_invariants.py), which fails if the MCP server gains any tool that could write or authorize |
+| [`.claude/hooks/precommit_deadbolt.py`](.claude/hooks/precommit_deadbolt.py) | Scans staged files with [DeadBolt](https://github.com/TAM-DS/deadbolt) before every commit and blocks the commit on a finding |
+| [`.claude/hooks/lint_edited.py`](.claude/hooks/lint_edited.py) | Runs ruff on each Python file right after it is edited |
+| [`.claude/skills/run-eval`](.claude/skills/run-eval/SKILL.md) | The evaluation procedure: baseline first, ask before spending, never touch org E, read every miss |
+
+Each hook was checked against simulated tool calls. One test added a `mapping_approve` tool
+to the server, and the Stop hook caught it. Another staged a fake AWS key, and the DeadBolt
+hook blocked the commit.
 
 ## Licence
 
