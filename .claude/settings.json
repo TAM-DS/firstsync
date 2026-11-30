@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(pytest *)",
+      "Bash(python -m pytest *)",
+      "Bash(ruff check *)",
+      "Bash(ruff format *)",
+      "Bash(mypy *)",
+      "Bash(python scripts/run_eval.py --baseline *)",
+      "Bash(python scripts/run_eval.py --rescore *)",
+      "Bash(firstsync proposals *)",
+      "Bash(firstsync report *)",
+      "Bash(firstsync trace *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(fly *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./orgs/org_e/**)",
+      "Edit(./results/**)",
+      "Write(./results/**)",
+      "Bash(firstsync approve *)",
+      "Bash(firstsync migrate *)",
+      "Bash(firstsync sync *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/precommit_deadbolt.py\"",
+            "timeout": 60,
+            "statusMessage": "DeadBolt: scanning staged files"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/lint_edited.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stop_invariants.py\"",
+            "timeout": 60,
+            "statusMessage": "Checking the no-write-tools invariant"
+          }
+        ]
+      }
+    ]
+  }
+}
