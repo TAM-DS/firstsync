@@ -15,9 +15,8 @@ plain language. Deterministic code decides what actually runs.
 > migration engine loads approved data idempotently; and a sync engine keeps the target
 > in step afterwards, adding and updating safely while reporting (never acting on) records
 > that regressed or vanished. A go-live report and a `trace` view over the audit log tie
-> it together, and a [web portal](#the-portal) — live at
-> **[firstsync-demo.fly.dev](https://firstsync-demo.fly.dev)** — puts the whole flow in the
-> browser. There is no tool by which the model approves, migrates, syncs, or deletes
+> it together, and a [web portal](#the-portal) puts the whole flow in the browser; a
+> **[static walkthrough of it](https://tam-ds.github.io/firstsync/)** is free to click through, with no sign-in. There is no tool by which the model approves, migrates, syncs, or deletes
 > anything. The held-out org scored [100% with perfectly calibrated
 > questions](#the-held-out-org-e). This is a reference implementation with no customers.
 > See [What is and is not tested](#what-is-and-is-not-tested).
@@ -396,6 +395,7 @@ administrator, and neither can a low-confidence mapping or a required field with
 | Evaluation pipeline | End to end with the baseline mapper |
 | `scripts/describe_org.py` | Run against org B in week 1: all six planted problems found. See [the report](docs/week1-org-b-report.md). |
 | Claude's mapping accuracy | Three runs per org on A to D and F, on two models, with raw results in `results/`. Held-out org E run once on Sonnet: 29/29, see [the held-out org](#the-held-out-org-e). |
+| Static walkthrough (`scripts/export_static.py`) | Run by hand before publishing: 43 pages, every internal link resolves. **No automated test yet.** |
 | Salesforce REST client | Against mocked HTTP only. **Not yet run against a live org.** |
 | Live loader (`seed_org.py --live`) | Against mocked HTTP only. **Not yet run against a live org.** |
 | Org B metadata (`orgs/org_b/salesforce`) | XML is well formed. **Not yet deployed to a live org.** Orgs C, D and E have no live metadata yet. |
@@ -432,8 +432,8 @@ All six weeks are built and merged.
 | 5 | Sync engine, go-live report, audit-log trace | done |
 | 6 | Held-out run on org E, observability, the portal, this README | done |
 
-Complete and deployed — the portal is live at
-[firstsync-demo.fly.dev](https://firstsync-demo.fly.dev).
+Complete. A static walkthrough of the portal is published at
+[tam-ds.github.io/firstsync](https://tam-ds.github.io/firstsync/).
 
 ## The portal
 
@@ -442,7 +442,10 @@ authorize. It walks an administrator through the lifecycle in the browser: conne
 what the user can read, review Claude's proposed mappings (with the questions it raised),
 preview the dry-run of their own data, approve, migrate, and read the go-live report.
 
-**It is live:** [firstsync-demo.fly.dev](https://firstsync-demo.fly.dev) — click any org through the whole flow.
+**Try it:** [tam-ds.github.io/firstsync](https://tam-ds.github.io/firstsync/) — click any org through the whole flow.
+It is a static walkthrough: `scripts/export_static.py` runs this portal against the synthetic
+orgs in a throwaway folder and saves every step as a page, so the pages are the real engines'
+output, and the buttons move between recorded steps instead of calling a server.
 
 ![The portal's landing page: pick a customer org to onboard](docs/images/portal-orgs.png)
 
@@ -487,7 +490,18 @@ is a sequence of plain pages and the back button and refresh behave.
 
 ## Hosting
 
-The portal ships with a `Dockerfile` and a `fly.toml`, so a demo deploy is one command set:
+The public demo is static: no server, no idle cost, nothing to wake up.
+
+```bash
+pip install -e ".[portal]"
+python scripts/export_static.py --out site   # 43 pages: six orgs, every step of the flow
+```
+
+The pages are published with the portfolio site at [tam-ds.github.io/firstsync](https://tam-ds.github.io/firstsync/).
+Regenerate them after any change to the engines or templates.
+
+To run the live portal instead, it ships with a `Dockerfile` and a `fly.toml`, so a deploy
+is one command set:
 
 ```bash
 fly launch --no-deploy   # pick an app name and region
